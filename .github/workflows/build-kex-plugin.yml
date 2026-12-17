@@ -82,6 +82,7 @@ jobs:
         with:
           version: ${{ env.WINDOWS_QT_VERSION }}
           arch: win64_mingw
+          modules: qtmultimedia
           tools: tools_mingw1310,qt.tools.win64_mingw1310
           cache: true
 
@@ -148,6 +149,7 @@ jobs:
         with:
           version: ${{ env.MACOS_QT_VERSION }}
           arch: clang_64
+          modules: qtmultimedia
           cache: true
 
       - name: Configure
