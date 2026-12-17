@@ -34,6 +34,7 @@ macro(add_opt_subdirectory PLUGIN_NAME)
 endmacro()
 
 add_opt_subdirectory(chocolate-doom)
+add_opt_subdirectory(kex)
 add_opt_subdirectory(odamex)
 add_opt_subdirectory(zandronum)
 add_opt_subdirectory(zandronumq)

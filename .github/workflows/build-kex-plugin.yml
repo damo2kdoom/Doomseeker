@@ -1,0 +1,172 @@
+name: Build kex plugin
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+env:
+  QT_VERSION: "6.11.3"
+
+jobs:
+  linux-x64:
+    name: Linux x64 Qt${{ matrix.qt-version }}
+    runs-on: ubuntu-24.04
+    container:
+      image: docker.io/doomseeker/doomseeker-build
+    strategy:
+      fail-fast: false
+      matrix:
+        qt-version: [5, 6]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Configure
+        run: |
+          git config --global --add safe.directory "$PWD"
+          cmake -S . -B build-kex \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQt_PACKAGE=Qt${{ matrix.qt-version }} \
+            -DBUILD_PLUGIN_kex=ON \
+            -DBUILD_PLUGIN_chocolate-doom=OFF \
+            -DBUILD_PLUGIN_odamex=OFF \
+            -DBUILD_PLUGIN_zandronum=OFF \
+            -DBUILD_PLUGIN_zandronumq=OFF \
+            -DBUILD_PLUGIN_turok2ex=OFF \
+            -DBUILD_LEGACY_PLUGINS=OFF \
+            -DBUILD_FAKE_PLUGINS=OFF \
+            -DBUILD_TESTING=OFF
+
+      - name: Build kex plugin
+        run: cmake --build build-kex --target kex --parallel "$(nproc)"
+
+      - name: Package
+        run: |
+          test -f build-kex/engines/libkex.so
+          mkdir -p package/engines
+          cp build-kex/engines/libkex.so package/engines/
+          tar -C package -czf "kex-plugin-linux-x64-qt${{ matrix.qt-version }}.tar.gz" engines
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: kex-plugin-linux-x64-qt${{ matrix.qt-version }}
+          path: kex-plugin-linux-x64-qt${{ matrix.qt-version }}.tar.gz
+          if-no-files-found: error
+
+  windows-x64:
+    name: Windows x64 Qt6
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install Qt 6 and MinGW
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_mingw
+          tools: tools_mingw1310,qt.tools.win64_mingw1310
+          cache: true
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:PATH"
+          g++ --version
+          cmake -S . -B build-kex -G "MinGW Makefiles" `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DQt_PACKAGE=Qt6 `
+            -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" `
+            -DDOOMSEEKER_WITH_AUTOUPDATES=OFF `
+            -DBUILD_PLUGIN_kex=ON `
+            -DBUILD_PLUGIN_chocolate-doom=OFF `
+            -DBUILD_PLUGIN_odamex=OFF `
+            -DBUILD_PLUGIN_zandronum=OFF `
+            -DBUILD_PLUGIN_zandronumq=OFF `
+            -DBUILD_PLUGIN_turok2ex=OFF `
+            -DBUILD_LEGACY_PLUGINS=OFF `
+            -DBUILD_FAKE_PLUGINS=OFF `
+            -DBUILD_TESTING=OFF
+
+      - name: Build kex plugin
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:IQTA_TOOLS\mingw1310_64\bin;$env:PATH"
+          cmake --build build-kex --target kex --parallel
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package\engines | Out-Null
+          $plugin = Get-ChildItem build-kex\engines -Filter '*kex*.dll' | Select-Object -First 1
+          if (-not $plugin) {
+            Get-ChildItem build-kex\engines
+            throw "kex plugin DLL not found"
+          }
+          Copy-Item $plugin.FullName package\engines\
+          Compress-Archive -Path package\engines -DestinationPath kex-plugin-windows-x64-qt6.zip -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: kex-plugin-windows-x64-qt6
+          path: kex-plugin-windows-x64-qt6.zip
+          if-no-files-found: error
+
+  macos-universal:
+    name: macOS x64 + arm64 Qt6
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: clang_64
+          cache: true
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-kex \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
+            -DQt_PACKAGE=Qt6 \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DBUILD_PLUGIN_kex=ON \
+            -DBUILD_PLUGIN_chocolate-doom=OFF \
+            -DBUILD_PLUGIN_odamex=OFF \
+            -DBUILD_PLUGIN_zandronum=OFF \
+            -DBUILD_PLUGIN_zandronumq=OFF \
+            -DBUILD_PLUGIN_turok2ex=OFF \
+            -DBUILD_LEGACY_PLUGINS=OFF \
+            -DBUILD_FAKE_PLUGINS=OFF \
+            -DBUILD_TESTING=OFF
+
+      - name: Build kex plugin
+        run: cmake --build build-kex --target kex --parallel "$(sysctl -n hw.ncpu)"
+
+      - name: Verify and package
+        run: |
+          lipo -info build-kex/engines/libkex.so
+          lipo -info build-kex/engines/libkex.so | grep -q x86_64
+          lipo -info build-kex/engines/libkex.so | grep -q arm64
+          mkdir -p package/engines
+          cp build-kex/engines/libkex.so package/engines/
+          (cd package && zip -r ../kex-plugin-macos-universal-qt6.zip engines)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: kex-plugin-macos-universal-qt6
+          path: kex-plugin-macos-universal-qt6.zip
+          if-no-files-found: error
