@@ -16,11 +16,12 @@ This plugin adds DOOM + DOOM II (KEX) server browsing and joining to Doomseeker.
 
 To join a lobby and game, you need:
 
-- A legitimate purchase of DOOM + DOOM II.
-- A supported storefront account (GOG, Steam, or Epic Games) that can authenticate
-  against PlayFab. The storefront app or its background service must be running while
-  you play. This setup has only been tested with GOG; it likely works with Steam and
-  Epic Games.
+- A legitimate purchase of DOOM + DOOM II on one of the supported storefronts (GOG,
+  Steam, or Epic Games).
+- One of those storefronts must be open—or its background service running—and signed
+  in with the account that owns DOOM + DOOM II while you play, so it can authenticate
+  against PlayFab. This setup has only been tested with GOG; it likely works with Steam
+  and Epic Games.
 - A valid Bethesda.net account that you have already logged into in the game.
 
 ## Installation

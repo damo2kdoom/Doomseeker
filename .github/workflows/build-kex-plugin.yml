@@ -130,21 +130,9 @@ jobs:
           path: kex-plugin-windows-x64-qt6.zip
           if-no-files-found: error
 
-  macos-slice:
-    name: macOS ${{ matrix.arch }} Qt5
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x86_64
-            runner: macos-15-intel
-            deployment_target: "10.13"
-            qt_source: official
-          - arch: arm64
-            runner: macos-26
-            deployment_target: "11.0"
-            qt_source: homebrew
+  macos-x64:
+    name: macOS x64 Qt5
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -155,34 +143,21 @@ jobs:
       - name: Fetch upstream tags
         run: git fetch --tags https://github.com/DoomseekerTeam/Doomseeker.git
 
-      - name: Install Qt 5 (official)
-        if: matrix.qt_source == 'official'
+      - name: Install Qt 5
         uses: jurplel/install-qt-action@v4
         with:
           version: "5.15.2"
           arch: clang_64
           cache: true
 
-      - name: Use official Qt prefix
-        if: matrix.qt_source == 'official'
-        run: echo "QT_PREFIX=$QT_ROOT_DIR" >> "$GITHUB_ENV"
-
-      - name: Install Qt 5 (Homebrew)
-        if: matrix.qt_source == 'homebrew'
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install qt@5 || true
-          qt_prefix="$(brew --prefix qt@5)"
-          test -d "$qt_prefix/lib/cmake/Qt5"
-          echo "QT_PREFIX=$qt_prefix" >> "$GITHUB_ENV"
-
       - name: Configure
         run: |
           cmake -S . -B build-kex \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES="${{ matrix.arch }}" \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET="${{ matrix.deployment_target }}" \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13 \
             -DQt_PACKAGE=Qt5 \
-            -DCMAKE_PREFIX_PATH="$QT_PREFIX" \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
             -DBUILD_PLUGIN_kex=ON \
             -DBUILD_PLUGIN_chocolate-doom=OFF \
             -DBUILD_PLUGIN_odamex=OFF \
@@ -204,41 +179,16 @@ jobs:
             install_name_tool -change "$dep" "@executable_path/../Frameworks/$rel" "$plugin"
           done
           otool -L "$plugin" | grep -q '@executable_path/../Frameworks/QtCore.framework/Versions/5/QtCore'
-          cp "$plugin" "libkex-${{ matrix.arch }}.so"
 
-      - name: Upload slice
-        uses: actions/upload-artifact@v7
-        with:
-          name: kex-macos-slice-${{ matrix.arch }}
-          path: libkex-${{ matrix.arch }}.so
-          if-no-files-found: error
-
-  macos-universal:
-    name: macOS x64 + arm64 Qt5
-    needs: macos-slice
-    runs-on: macos-15-intel
-    steps:
-      - name: Download slices
-        uses: actions/download-artifact@v8
-        with:
-          pattern: kex-macos-slice-*
-          path: slices
-          merge-multiple: true
-
-      - name: Create universal plugin
+      - name: Package
         run: |
-          lipo -create slices/libkex-x86_64.so slices/libkex-arm64.so -output libkex.so
-          lipo -info libkex.so
-          lipo -info libkex.so | grep -q x86_64
-          lipo -info libkex.so | grep -q arm64
-          otool -L libkex.so | grep -q '@executable_path/../Frameworks/QtCore.framework/Versions/5/QtCore'
           mkdir -p package/engines
-          cp libkex.so package/engines/
-          (cd package && zip -r ../kex-plugin-macos-universal-qt5.zip engines)
+          cp build-kex/engines/libkex.so package/engines/
+          (cd package && zip -r ../kex-plugin-macos-x64-qt5.zip engines)
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: kex-plugin-macos-universal-qt5
-          path: kex-plugin-macos-universal-qt5.zip
+          name: kex-plugin-macos-x64-qt5
+          path: kex-plugin-macos-x64-qt5.zip
           if-no-files-found: error
