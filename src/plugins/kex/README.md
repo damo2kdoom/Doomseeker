@@ -2,6 +2,15 @@
 
 This plugin adds DOOM + DOOM II (KEX) server browsing and joining to Doomseeker.
 
+## Compatibility
+
+Targets Doomseeker 1.5.3 (plugin ABI 2).
+
+- **Linux x64:** separate Qt5 and Qt6 builds; choose the one matching your Doomseeker installation.
+- **Windows x64:** Qt6 build for current Doomseeker.
+- **Windows x86:** Qt 5.7.1 build for legacy 32-bit Doomseeker.
+- **macOS x64:** Qt5 build for Intel Macs or Apple Silicon running Doomseeker under Rosetta; minimum macOS 10.13.
+
 ## What it does
 
 - Fetches live server listings from the KEX server API and displays them in Doomseeker.

@@ -23,7 +23,7 @@ DOOM + DOOM II (KEX) plugin
 
 This repository also contains the DOOM + DOOM II (KEX) plugin for Doomseeker.
 See [src/plugins/kex/README.md](src/plugins/kex/README.md) for installation,
-configuration, requirements, and usage instructions.
+configuration, requirements, compatibility, and usage instructions.
 
 Compiling
 ---------
