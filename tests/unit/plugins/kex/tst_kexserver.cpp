@@ -28,6 +28,7 @@
 #include "datapaths.h"
 #include "serverapi/playerslist.h"
 #include <QDir>
+#include <QFile>
 #include <QScopedValueRollback>
 #include <QStandardPaths>
 #include <QUrlQuery>
@@ -170,9 +171,9 @@ void TestKexServer::parseServerList()
 	QCOMPARE(first->location(), QString("WestEurope"));
 	QCOMPARE(first->maxClients(), quint16(32));
 	QCOMPARE(first->maxPlayers(), quint16(32));
-	QCOMPARE(first->players().numClients(), 4 + 2 + 1);
-	QCOMPARE(first->players().numBots(), 1);
-	QCOMPARE(first->players().numSpectators(), 2);
+	QCOMPARE(first->players().numClients(), 4);
+	QCOMPARE(first->players().numBots(), 0);
+	QCOMPARE(first->players().numSpectators(), 0);
 	QCOMPARE(first->ping(), 0u);
 	QCOMPARE(first->lastResponse(), Server::RESPONSE_GOOD);
 	QVERIFY(first->isKnown());
@@ -184,20 +185,13 @@ void TestKexServer::parseServerList()
 	QVERIFY(first->port() != 0);
 	QVERIFY(!gConfig.doomseeker.bLookupHosts);
 
-	const QString details = first->customDetails();
-	QVERIFY(details.contains("HKRY"));
-	QVERIFY(details.contains("Sunder 2512"));
-	QVERIFY(details.contains("Europe"));
-	QVERIFY(details.contains("WestEurope"));
+	QVERIFY(first->customDetails().isEmpty());
 
 	first->setQosResult("mpsqosprod.westeurope.cloudapp.azure.com", "48.217.192.70", 37);
 	QCOMPARE(first->ping(), 37u);
 	QCOMPARE(first->qosPing(), 37u);
 	QCOMPARE(first->qosHost(), QString("mpsqosprod.westeurope.cloudapp.azure.com"));
 	QCOMPARE(first->qosIp(), QString("48.217.192.70"));
-	QVERIFY(first->customDetails().contains("mpsqosprod.westeurope.cloudapp.azure.com"));
-	QVERIFY(first->customDetails().contains("48.217.192.70"));
-	QVERIFY(first->customDetails().contains("37 ms"));
 	first->refreshApiData();
 	QCOMPARE(first->ping(), 37u);
 
@@ -328,6 +322,10 @@ void TestKexServer::launchConfiguration()
 	QVERIFY(KexServer::isUuidWadName(QStringLiteral("ef6cccea-75ee-4707-bc55-fd1b3801efb0.WAD")));
 	QVERIFY(!KexServer::isUuidWadName(QStringLiteral("doom2.wad")));
 	QVERIFY(!KexServer::isUuidWadName(QStringLiteral("id24res.wad")));
+	QVERIFY(KexServer::isKnownBaseIwad(QStringLiteral("doom2.wad")));
+	QVERIFY(!KexServer::isKnownBaseIwad(QStringLiteral("doom2f.wad")));
+	QVERIFY(!KexServer::isKnownBaseIwad(QStringLiteral("freedoom1.wad")));
+	QVERIFY(!KexServer::isKnownBaseIwad(QStringLiteral("freedoom2.wad")));
 
 	const QString script = QString::fromUtf8(KexGameClientRunner::damoConfigJson(*server));
 
@@ -354,6 +352,10 @@ void TestKexServer::launchConfiguration()
 	QCOMPARE(KexGameClientRunner::damoConfigPathForGameDirectory(gameDir),
 		QDir(tempDir).filePath(
 			QStringLiteral("doom-rerelease-test/rerelease/menu/damo_config.js")));
+
+	QFile resource(QStringLiteral(":/kex/menu/index.html"));
+	QVERIFY(resource.open(QIODevice::ReadOnly));
+	QVERIFY(resource.readAll().contains("window.DAMO_CONFIG"));
 }
 
 QTEST_GUILESS_MAIN(TestKexServer)

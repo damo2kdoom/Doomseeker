@@ -45,6 +45,7 @@ private:
 
 	QString configuredGameDirectory() const;
 	bool writeDamoConfig(const QString &configPath);
+	bool writeIndexHtmlIfMissing(const QString &configPath);
 };
 
 #endif

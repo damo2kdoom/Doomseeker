@@ -37,6 +37,7 @@ set(kex_plugin_sources
 	"${Doomseeker_SOURCE_DIR}/src/plugins/kex/kexqospinger.h"
 	"${Doomseeker_SOURCE_DIR}/src/plugins/kex/kexserver.cpp"
 	"${Doomseeker_SOURCE_DIR}/src/plugins/kex/kexserver.h"
+	"${Doomseeker_SOURCE_DIR}/src/plugins/kex/kex.qrc"
 )
 
 add_plugin_unit_test(kex kexserver SOURCES ${kex_plugin_sources})

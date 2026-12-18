@@ -35,6 +35,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QScopedPointer>
 
 KexGameClientRunner::KexGameClientRunner(QSharedPointer<KexServer> server)
@@ -145,6 +146,51 @@ bool KexGameClientRunner::writeDamoConfig(const QString &configPath)
 	return true;
 }
 
+bool KexGameClientRunner::writeIndexHtmlIfMissing(const QString &configPath)
+{
+	const QString menuDir = QFileInfo(configPath).absolutePath();
+	const QString indexPath = QDir(menuDir).filePath(QStringLiteral("index.html"));
+	if (QFileInfo::exists(indexPath))
+	{
+		return true;
+	}
+
+	QFile resource(QStringLiteral(":/kex/menu/index.html"));
+	if (!resource.open(QIODevice::ReadOnly))
+	{
+		JoinError error(JoinError::ConfigurationError);
+		error.setError(tr("Could not read the bundled DOOM + DOOM II menu file."));
+		setJoinError(error);
+		return false;
+	}
+	const QByteArray data = resource.readAll();
+	resource.close();
+
+	QSaveFile file(indexPath);
+	if (!file.open(QIODevice::WriteOnly))
+	{
+		JoinError error(JoinError::ConfigurationError);
+		error.setError(tr("Could not write the DOOM + DOOM II menu file:\n%1\n%2")
+			.arg(QDir::toNativeSeparators(indexPath), file.errorString()));
+		setJoinError(error);
+		return false;
+	}
+	const qint64 written = file.write(data);
+	if (written != data.size() || !file.commit())
+	{
+		const QString errorString = file.errorString();
+		JoinError error(JoinError::ConfigurationError);
+		error.setError(tr("Could not write the DOOM + DOOM II menu file:\n%1\n%2")
+			.arg(QDir::toNativeSeparators(indexPath), errorString));
+		setJoinError(error);
+		return false;
+	}
+	gLog << tr("Wrote DOOM + DOOM II menu file to \"%1\" (%2 bytes)")
+		.arg(QDir::toNativeSeparators(indexPath))
+		.arg(written);
+	return true;
+}
+
 void KexGameClientRunner::createCommandLineArguments()
 {
 	addGamePaths();
@@ -185,6 +231,10 @@ void KexGameClientRunner::createCommandLineArguments()
 		gLog << tr("DOOM + DOOM II game directory is not configured; using the executable's directory.");
 	}
 	if (!writeDamoConfig(configPath))
+	{
+		return;
+	}
+	if (!writeIndexHtmlIfMissing(configPath))
 	{
 		return;
 	}

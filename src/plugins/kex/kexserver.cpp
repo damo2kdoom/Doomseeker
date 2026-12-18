@@ -134,7 +134,6 @@ KexServer::KexServer(const QHostAddress &address, unsigned short port)
 	: Server(address, port),
 	m_qosPing(0)
 {
-	set_customDetails(&KexServer::customDetails);
 	set_createSendRequest(&KexServer::createSendRequest);
 	set_readRequest(&KexServer::readRequest);
 }
@@ -256,11 +255,8 @@ bool KexServer::isKnownBaseIwad(const QString &wadName)
 		"doom.wad",
 		"doom1.wad",
 		"doom2.wad",
-		"doom2f.wad",
 		"plutonia.wad",
 		"tnt.wad",
-		"freedoom1.wad",
-		"freedoom2.wad",
 	};
 	const QString lower = wadName.trimmed().toLower();
 	for (const char *candidate : known)
@@ -363,12 +359,10 @@ bool KexServer::applyApiEntry(const QJsonObject &entry)
 	}
 
 	const int players = boundedCount(entry, "players", 0);
-	const int bots = boundedCount(entry, "bots", 0);
-	const int spectators = boundedCount(entry, "spectators", 0);
 	int maxPlayers = boundedCount(entry, "max_players", players);
-	if (maxPlayers == 0 && (players + bots + spectators) > 0)
+	if (maxPlayers == 0 && players > 0)
 	{
-		maxPlayers = qMin(players + bots + spectators, MAX_SYNTHETIC_PLAYERS);
+		maxPlayers = qMin(players, MAX_SYNTHETIC_PLAYERS);
 	}
 	maxPlayers = qBound(0, maxPlayers, 65535);
 	setMaxClients(static_cast<unsigned short>(maxPlayers));
@@ -379,53 +373,10 @@ bool KexServer::applyApiEntry(const QJsonObject &entry)
 	{
 		addPlayer(Player(tr("Player %1").arg(i + 1), 0, 0));
 	}
-	for (int i = 0; i < bots; ++i)
-	{
-		addPlayer(Player(tr("Bot %1").arg(i + 1), 0, 0, Player::TEAM_NONE, false, true));
-	}
-	for (int i = 0; i < spectators; ++i)
-	{
-		addPlayer(Player(tr("Spectator %1").arg(i + 1), 0, 0, Player::TEAM_NONE, true, false));
-	}
 
 	setPingIsSet(true);
 	setPing(0);
 	return true;
-}
-
-QString KexServer::customDetails()
-{
-	QStringList rows;
-	auto addRow = [&rows](const QString &label, const QString &value)
-	{
-		if (value.isEmpty())
-		{
-			return;
-		}
-		rows << QString("<li><b>%1:</b> %2</li>")
-			.arg(label.toHtmlEscaped(), value.toHtmlEscaped());
-	};
-
-	addRow(tr("Room code"), m_roomCode);
-	addRow(tr("Game"), m_gameTitle);
-	addRow(tr("Region"), m_region);
-	addRow(tr("Azure region"), m_location);
-	addRow(tr("QoS host"), m_qosHost);
-	addRow(tr("QoS IP"), m_qosIp);
-	if (m_qosPing > 0)
-	{
-		addRow(tr("Region ping"), tr("%1 ms").arg(m_qosPing));
-	}
-	if (!m_statusText.isEmpty()
-		&& m_statusText.compare(QLatin1String("ok"), Qt::CaseInsensitive) != 0)
-	{
-		addRow(tr("Status"), m_statusText);
-	}
-	if (rows.isEmpty())
-	{
-		return QString();
-	}
-	return QStringLiteral("<ul>%1</ul>").arg(rows.join(QString()));
 }
 
 EnginePlugin *KexServer::plugin() const

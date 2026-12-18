@@ -69,8 +69,6 @@ public:
 	GameClientRunner *gameRunner() override;
 	TooltipGenerator *tooltipGenerator() const override;
 
-	QString customDetails();
-
 protected:
 	QByteArray createSendRequest();
 	Response readRequest(const QByteArray &data);

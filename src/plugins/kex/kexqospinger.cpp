@@ -43,6 +43,9 @@ const int PROBE_COUNT = 3;
 const int PROBE_TIMEOUT_MS = 500;
 const quint16 QOS_PORT = 3075;
 const int PROBE_PAYLOAD_SIZE = 22;
+const char PLAYFAB_SDK[] = "XPlatCppSdk-3.60.211025";
+const char QOS_SERVERS_URL[] =
+	"https://A0C71.playfabapi.com:443/MultiplayerServer/ListPartyQosServers?sdk=";
 }
 
 struct KexQosPinger::ProbeState
@@ -98,8 +101,8 @@ KexQosPinger::~KexQosPinger()
 
 QUrl KexQosPinger::qosServersUrl()
 {
-	return QUrl(QStringLiteral(
-		"https://A0C71.playfabapi.com:443/MultiplayerServer/ListPartyQosServers?sdk=XPlatCppSdk-3.60.211025"));
+	return QUrl(QString::fromLatin1(QOS_SERVERS_URL)
+		+ QString::fromLatin1(PLAYFAB_SDK));
 }
 
 QString KexQosPinger::normalizedRegion(const QString &region)
@@ -245,7 +248,7 @@ void KexQosPinger::fetchQosServers()
 	QNetworkRequest request(qosServersUrl());
 	request.setRawHeader("Accept", "application/json");
 	request.setRawHeader("Content-Type", "application/json; charset=utf-8");
-	request.setRawHeader("X-PlayFabSDK", "XPlatCppSdk-3.60.211025");
+	request.setRawHeader("X-PlayFabSDK", PLAYFAB_SDK);
 	request.setRawHeader("X-ReportErrorAsSuccess", "true");
 
 	const QByteArray body = QStringLiteral(

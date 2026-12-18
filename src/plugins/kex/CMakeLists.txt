@@ -30,6 +30,7 @@ set(KEX_FILES
 	kexmasterclient.cpp
 	kexqospinger.cpp
 	kexserver.cpp
+	kex.qrc
 )
 
 set(HEADER_FILES
@@ -44,5 +45,6 @@ set(HEADER_FILES
 )
 
 add_library(${PLUGIN_NAME} MODULE ${KEX_FILES} ${HEADER_FILES})
+set_target_properties(${PLUGIN_NAME} PROPERTIES AUTORCC ON)
 
 include(../PluginFooter.cmake)

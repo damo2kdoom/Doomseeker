@@ -39,6 +39,8 @@ namespace
 {
 // Below EP_RefreshThreshold (255 seconds).
 const int KEX_SERVER_KEEPALIVE_MS = 30000;
+const char API_URL[] =
+	"https://classicdoomonline.fyi/api/v2/servers?source=nightdive";
 }
 
 KexMasterClient::KexMasterClient()
@@ -63,7 +65,7 @@ KexMasterClient::~KexMasterClient()
 
 QUrl KexMasterClient::apiUrl()
 {
-	return QUrl(QStringLiteral("https://classicdoomonline.fyi/api/v2/servers?source=nightdive"));
+	return QUrl(QString::fromLatin1(API_URL));
 }
 
 const EnginePlugin *KexMasterClient::plugin() const

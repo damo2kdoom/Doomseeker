@@ -18,6 +18,13 @@ Doomseeker and Wadseeker are licensed under the GNU LGPL v2.1 or later.
   project
 * Direct support: [Zandronum Discord](https://discord.gg/8QqxCBR)
 
+DOOM + DOOM II (KEX) plugin
+---------------------------
+
+This repository also contains the DOOM + DOOM II (KEX) plugin for Doomseeker.
+See [src/plugins/kex/README.md](src/plugins/kex/README.md) for installation,
+configuration, requirements, and usage instructions.
+
 Compiling
 ---------
 

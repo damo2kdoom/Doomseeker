@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="/index.css">
+    <script src="/damo_config.js"></script>
+    <script type="module" src="/index.js"></script>
+    <title>DOOMUI</title>
+  </head>
+  <body class="anim-forward">
+    <div id="main"></div>
+    <script>
+      (function () {
+        var cfg = window.DAMO_CONFIG;
+        if (!cfg || (!cfg.roomcode && !cfg.connectionstring)) return;
+
+        var TIMEOUTS = {
+          POLL_MS: 250,                // Interval for checking sign-in, downloads, and lobby state
+          IIS_FADE_MS: 700,            // Wait for title screen (.iis) fade-out after click
+          ENGINE_INIT_MS: 1500,        // Wait for osiris.Init() to mount base WADs before joining
+          MOD_START_WAIT_MS: 8000,     // Max wait for Bethesda.net to begin queuing/reporting downloads
+          MOD_SYNC_BUFFER_MS: 6000,    // Grace period after bnet:subscribed sync completes
+          MOD_DOWNLOAD_IDLE_MS: 30000, // Inactivity timeout while a mod is actively downloading
+          MOD_FLUSH_MS: 800,           // Pause after downloads finish so file handles flush to disk
+          BANNER_SUCCESS_MS: 1200,     // How long "Connected!" stays visible before hiding
+          BANNER_ERROR_MS: 3000        // How long "Failed to join lobby." stays visible before hiding
+        };
+
+        var code = (cfg.roomcode || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+        var conn = cfg.connectionstring || "";
+        var mods = Array.isArray(cfg.mods)
+          ? cfg.mods.map(function (m) { return String(m || "").trim().replace(/\.wad$/i, ""); }).filter(Boolean)
+          : [];
+        if (!conn && code.length !== 4) return;
+
+        var overlay = document.createElement("div");
+        overlay.id = "damo-overlay";
+        overlay.style.cssText = "position:fixed;bottom:40px;left:0;right:0;margin:0 auto;width:480px;background:#111115;border:2px solid #cc2222;padding:16px 24px;color:#fff;font-family:sans-serif;font-size:20px;z-index:999999;text-align:center;";
+
+        var titleEl = document.createElement("div");
+        titleEl.style.cssText = "font-weight:bold;color:#ff4444;margin-bottom:6px;font-size:16px;";
+        titleEl.textContent = code ? "JOINING LOBBY " + code : "JOINING MULTIPLAYER LOBBY";
+
+        var statusEl = document.createElement("div");
+        statusEl.textContent = "Waiting for PlayFab & Bethesda.net sign-in...";
+        overlay.appendChild(titleEl);
+        overlay.appendChild(statusEl);
+
+        function attachOverlay() {
+          if (document.body && !overlay.parentNode) document.body.appendChild(overlay);
+        }
+        function setStatus(msg) {
+          attachOverlay();
+          statusEl.textContent = msg;
+          // Only error logs show up in the game console. This not an error.
+          console.error("[DAMO] " + msg);
+        }
+        function removeOverlay() {
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        }
+
+        attachOverlay();
+
+        function ensureModsDownloaded(onReady) {
+          if (!mods.length) { onReady(); return; }
+
+          var total = mods.length;
+          var pending = mods.slice();
+          var activeModIds = {};
+          var finished = false;
+          var deadline = Date.now() + TIMEOUTS.MOD_START_WAIT_MS;
+
+          function hasActiveDownloads() {
+            return Object.keys(activeModIds).length > 0;
+          }
+
+          function done() {
+            if (finished) return;
+            finished = true;
+            clearInterval(watchTimer);
+            setStatus("All required mods ready.");
+            setTimeout(onReady, TIMEOUTS.MOD_FLUSH_MS);
+          }
+
+          setStatus("Checking " + total + " required mod" + (total > 1 ? "s" : "") + "...");
+
+          if (window.engine && window.engine.on) {
+            window.engine.on("mods.DownloadQueued", function (id) {
+              activeModIds[id] = true;
+              setStatus("Queued mod download (" + (total - pending.length + 1) + "/" + total + ")...");
+              deadline = Date.now() + TIMEOUTS.MOD_DOWNLOAD_IDLE_MS;
+            });
+            window.engine.on("mods.DownloadStarted", function (id) {
+              activeModIds[id] = true;
+              setStatus("Downloading mod (" + (total - pending.length + 1) + "/" + total + ")...");
+              deadline = Date.now() + TIMEOUTS.MOD_DOWNLOAD_IDLE_MS;
+            });
+            window.engine.on("mods.DownloadProgress", function (id, cur, max) {
+              activeModIds[id] = true;
+              deadline = Date.now() + TIMEOUTS.MOD_DOWNLOAD_IDLE_MS;
+              if (max > 0) {
+                var pct = Math.min(100, Math.round((cur / max) * 100));
+                setStatus("Downloading mod (" + (total - pending.length + 1) + "/" + total + "): " + pct + "%");
+              }
+            });
+            window.engine.on("mods.DownloadComplete", function (id) {
+              delete activeModIds[id];
+              pending = pending.filter(function (m) { return m !== id; });
+              setStatus("Downloaded mod (" + (total - pending.length) + "/" + total + ")");
+              if (!pending.length && !hasActiveDownloads()) done();
+            });
+            window.engine.on("mods.DownloadError", function (id) {
+              delete activeModIds[id];
+              setStatus("Warning: Mod download failed (" + id + ")");
+              pending = pending.filter(function (m) { return m !== id; });
+              if (!pending.length && !hasActiveDownloads()) done();
+            });
+          }
+
+          Promise.all(pending.map(function (modId) {
+            var q = "content_id=" + encodeURIComponent(modId);
+            return fetch("bnet:content?" + q)
+              .then(function (r) { return r.json(); })
+              .then(function (info) {
+                if (info && info.subscribed) return;
+                setStatus("Subscribing to new mod...");
+                return fetch("bnet:update_content_preference?" + q + "&action=subscribe");
+              });
+          })).then(function () {
+            setStatus("Syncing subscribed mods with Bethesda.net...");
+            return fetch("bnet:subscribed").then(function () {
+              deadline = Math.max(deadline, Date.now() + TIMEOUTS.MOD_SYNC_BUFFER_MS);
+            });
+          }).catch(function (err) {
+            console.error("[DAMO] Mod subscribe error:", err);
+          });
+
+          var watchTimer = setInterval(function () {
+            if (finished) { clearInterval(watchTimer); return; }
+            if (hasActiveDownloads()) {
+              deadline = Date.now() + TIMEOUTS.MOD_DOWNLOAD_IDLE_MS;
+              return;
+            }
+            if (Date.now() >= deadline) done();
+          }, TIMEOUTS.POLL_MS);
+        }
+
+        var phase = "wait_ui";
+        var timer = setInterval(function () {
+          attachOverlay();
+          if (!window.mp || !window.osiris || !window.kex) return;
+
+          if (phase === "wait_ui") {
+            var bnetReady = !mods.length || (window.bnet && window.bnet.isSignedIn);
+            if (document.querySelector(".iis") && window.mp.IsUserSignedIn(0) && bnetReady) {
+              phase = "dismissing";
+              setStatus("Initializing game engine...");
+              document.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+
+              setTimeout(function () {
+                ensureModsDownloaded(function () {
+                  if (!window.osiris.gameActive) {
+                    window.kex.CvarSet("d_iwad", "doom.wad", 0);
+                    window.kex.CvarSet("d_pwads", "", 0);
+                    window.osiris.Init();
+                    window.osiris.ReassignControllers();
+                  }
+
+                  setTimeout(function () {
+                    setStatus(code ? "Connecting to room " + code + "..." : "Connecting to lobby...");
+                    if (conn) window.mp.MoveToLobbyParams("playfab", { connectionstring: conn });
+                    else window.mp.MoveToLobbyParams("playfab", { roomcode: code });
+                    phase = "joining";
+                  }, TIMEOUTS.ENGINE_INIT_MS);
+                });
+              }, TIMEOUTS.IIS_FADE_MS);
+            }
+          } else if (phase === "joining") {
+            var state = window.mp.GetState();
+            if (state === 2) {
+              clearInterval(timer);
+              setStatus("Connected! Loading lobby...");
+              setTimeout(removeOverlay, TIMEOUTS.BANNER_SUCCESS_MS);
+            } else if (state === 3) {
+              clearInterval(timer);
+              setStatus("Failed to join lobby.");
+              setTimeout(removeOverlay, TIMEOUTS.BANNER_ERROR_MS);
+            }
+          }
+        }, TIMEOUTS.POLL_MS);
+      })();
+    </script>
+  </body>
+</html>
+
