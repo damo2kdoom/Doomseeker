@@ -140,9 +140,11 @@ jobs:
           - arch: x86_64
             runner: macos-15-intel
             deployment_target: "10.13"
+            qt_source: official
           - arch: arm64
             runner: macos-26
             deployment_target: "11.0"
+            qt_source: homebrew
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -153,10 +155,25 @@ jobs:
       - name: Fetch upstream tags
         run: git fetch --tags https://github.com/DoomseekerTeam/Doomseeker.git
 
-      - name: Install Qt 5
+      - name: Install Qt 5 (official)
+        if: matrix.qt_source == 'official'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "5.15.2"
+          arch: clang_64
+          cache: true
+
+      - name: Use official Qt prefix
+        if: matrix.qt_source == 'official'
+        run: echo "QT_PREFIX=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+
+      - name: Install Qt 5 (Homebrew)
+        if: matrix.qt_source == 'homebrew'
         run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install qt@5
-          echo "QT_PREFIX=$(brew --prefix qt@5)" >> "$GITHUB_ENV"
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install qt@5 || true
+          qt_prefix="$(brew --prefix qt@5)"
+          test -d "$qt_prefix/lib/cmake/Qt5"
+          echo "QT_PREFIX=$qt_prefix" >> "$GITHUB_ENV"
 
       - name: Configure
         run: |
