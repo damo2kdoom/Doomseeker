@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 
 env:
-  MACOS_QT_VERSION: "6.11.3"
   WINDOWS_QT_VERSION: "6.10.2"
 
 jobs:
@@ -131,9 +130,19 @@ jobs:
           path: kex-plugin-windows-x64-qt6.zip
           if-no-files-found: error
 
-  macos-universal:
-    name: macOS x64 + arm64 Qt6
-    runs-on: macos-15
+  macos-slice:
+    name: macOS ${{ matrix.arch }} Qt5
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: macos-15-intel
+            deployment_target: "10.13"
+          - arch: arm64
+            runner: macos-26
+            deployment_target: "11.0"
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -144,21 +153,19 @@ jobs:
       - name: Fetch upstream tags
         run: git fetch --tags https://github.com/DoomseekerTeam/Doomseeker.git
 
-      - name: Install Qt 6
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.MACOS_QT_VERSION }}
-          arch: clang_64
-          modules: qtmultimedia
-          cache: true
+      - name: Install Qt 5
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install qt@5
+          echo "QT_PREFIX=$(brew --prefix qt@5)" >> "$GITHUB_ENV"
 
       - name: Configure
         run: |
           cmake -S . -B build-kex \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
-            -DQt_PACKAGE=Qt6 \
-            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DCMAKE_OSX_ARCHITECTURES="${{ matrix.arch }}" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="${{ matrix.deployment_target }}" \
+            -DQt_PACKAGE=Qt5 \
+            -DCMAKE_PREFIX_PATH="$QT_PREFIX" \
             -DBUILD_PLUGIN_kex=ON \
             -DBUILD_PLUGIN_chocolate-doom=OFF \
             -DBUILD_PLUGIN_odamex=OFF \
@@ -172,18 +179,49 @@ jobs:
       - name: Build kex plugin
         run: cmake --build build-kex --target kex --parallel "$(sysctl -n hw.ncpu)"
 
-      - name: Verify and package
+      - name: Relink Qt frameworks
         run: |
-          lipo -info build-kex/engines/libkex.so
-          lipo -info build-kex/engines/libkex.so | grep -q x86_64
-          lipo -info build-kex/engines/libkex.so | grep -q arm64
+          plugin=build-kex/engines/libkex.so
+          otool -L "$plugin" | awk '/Qt[A-Za-z0-9]+\.framework\/Versions\/5\// {print $1}' | sort -u | while IFS= read -r dep; do
+            rel=$(printf '%s\n' "$dep" | sed -E 's#^.*(Qt[A-Za-z0-9]+\.framework/Versions/[0-9]+/Qt[A-Za-z0-9]+)$#\1#')
+            install_name_tool -change "$dep" "@executable_path/../Frameworks/$rel" "$plugin"
+          done
+          otool -L "$plugin" | grep -q '@executable_path/../Frameworks/QtCore.framework/Versions/5/QtCore'
+          cp "$plugin" "libkex-${{ matrix.arch }}.so"
+
+      - name: Upload slice
+        uses: actions/upload-artifact@v7
+        with:
+          name: kex-macos-slice-${{ matrix.arch }}
+          path: libkex-${{ matrix.arch }}.so
+          if-no-files-found: error
+
+  macos-universal:
+    name: macOS x64 + arm64 Qt5
+    needs: macos-slice
+    runs-on: macos-15-intel
+    steps:
+      - name: Download slices
+        uses: actions/download-artifact@v8
+        with:
+          pattern: kex-macos-slice-*
+          path: slices
+          merge-multiple: true
+
+      - name: Create universal plugin
+        run: |
+          lipo -create slices/libkex-x86_64.so slices/libkex-arm64.so -output libkex.so
+          lipo -info libkex.so
+          lipo -info libkex.so | grep -q x86_64
+          lipo -info libkex.so | grep -q arm64
+          otool -L libkex.so | grep -q '@executable_path/../Frameworks/QtCore.framework/Versions/5/QtCore'
           mkdir -p package/engines
-          cp build-kex/engines/libkex.so package/engines/
-          (cd package && zip -r ../kex-plugin-macos-universal-qt6.zip engines)
+          cp libkex.so package/engines/
+          (cd package && zip -r ../kex-plugin-macos-universal-qt5.zip engines)
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: kex-plugin-macos-universal-qt6
-          path: kex-plugin-macos-universal-qt6.zip
+          name: kex-plugin-macos-universal-qt5
+          path: kex-plugin-macos-universal-qt5.zip
           if-no-files-found: error
