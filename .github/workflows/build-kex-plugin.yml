@@ -151,12 +151,17 @@ jobs:
           $archive = "$env:TEMP\mingw32.7z"
           curl.exe -L --retry 3 --retry-delay 5 -o $archive `
             "https://sourceforge.net/projects/mingw-w64/files/Toolchains%20targetting%20Win32/Personal%20Builds/mingw-builds/8.1.0/threads-posix/dwarf/i686-8.1.0-release-posix-dwarf-rt_v6-rev0.7z/download"
-          New-Item -ItemType Directory -Force -Path C:\mingw32 | Out-Null
-          & "C:\Program Files\7-Zip\7z.exe" x $archive -oC:\mingw32 -y | Out-Null
+          Remove-Item -Recurse -Force C:\mingw81 -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path C:\mingw81 | Out-Null
+          & "C:\Program Files\7-Zip\7z.exe" x $archive -oC:\mingw81 -y | Out-Null
           Remove-Item -Force $archive
-          $gpp = Get-ChildItem C:\mingw32 -Recurse -Filter g++.exe | Select-Object -First 1
+          $gpp = Get-ChildItem C:\mingw81 -Recurse -Filter g++.exe | Select-Object -First 1
           if (-not $gpp) {
             throw "MinGW g++.exe not found"
+          }
+          $version = & $gpp.FullName --version | Select-Object -First 1
+          if ($version -notmatch "8\.1\.0") {
+            throw "Unexpected MinGW version: $version"
           }
           Add-Content -Path $env:GITHUB_ENV -Value "MINGW_BIN=$($gpp.DirectoryName)"
 
@@ -182,6 +187,17 @@ jobs:
           if (-not (Test-Path "$qtDir\lib\cmake\Qt5\Qt5Config.cmake")) {
             Get-ChildItem C:\Qt -Recurse -Depth 3 | Select-Object FullName
             throw "Qt 5.7.1 x86 SDK not found at $qtDir"
+          }
+          $translations = Join-Path $qtDir "translations"
+          New-Item -ItemType Directory -Force -Path $translations | Out-Null
+          foreach ($file in @(
+            "qtbase_ca.qm", "qtbase_es.qm", "qtbase_pl.qm",
+            "qtmultimedia_ca.qm", "qtmultimedia_es.qm", "qtmultimedia_pl.qm"
+          )) {
+            $path = Join-Path $translations $file
+            if (-not (Test-Path $path)) {
+              New-Item -ItemType File -Path $path | Out-Null
+            }
           }
           Add-Content -Path $env:GITHUB_ENV -Value "QT571_DIR=$qtDir"
 
