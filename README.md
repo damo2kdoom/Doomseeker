@@ -1,53 +1,37 @@
-Doomseeker
-==========
+# DOOM + DOOM II (KEX) Plugin for Doomseeker
 
-> [!IMPORTANT]
-> Due to Atlassian [making changes that hinder open collaboration](https://community.atlassian.com/forums/Bitbucket-articles/Deprecation-of-Forked-Repositories-Outside-the-Parent-Workspace/ba-p/3155743), this project has moved to GitHub. The new repository is at: https://github.com/DoomseekerTeam/Doomseeker
+> **Note:** This repository only provides the **KEX Engine plugin**—it does **not** distribute full builds of Doomseeker itself. You must already have an existing **Doomseeker 1.5.3** installation (from the [official Doomseeker website](https://drdteam.org)) and add this plugin to it.
 
-This is a cross platform server browser for Doom.  It supports, via a plugin-in
-architecture, a variety of source ports including Chocolate Doom, Odamex, and
-Zandronum.  This also includes the source code to Wadseeker a mod fetching
-library.
+This fork of [Doomseeker](https://github.com/DoomseekerTeam/Doomseeker/) adds server browser and multiplayer support for the **2024 DOOM + DOOM II (KEX Engine)** re-release via an add-on plugin.
 
-Doomseeker and Wadseeker are licensed under the GNU LGPL v2.1 or later.
+* **Download the Plugin:** [DOOM + DOOM II (KEX) Plugin v1.0.0 for Doomseeker 1.5.3](https://github.com/damo2kdoom/Doomseeker/releases)
+* **Full Plugin Documentation:** [src/plugins/kex/README.md](src/plugins/kex/README.md)
 
-* [Website](https://doomseeker.drdteam.org)
-* [Install Guide](https://wiki.zandronum.com/Install_Doomseeker)
-* Suggestions & bug reporting: [Zandronum
-  Tracker](https://zandronum.com/tracker/search.php?project_id=2) / Doomseeker
-  project
-* Direct support: [Zandronum Discord](https://discord.gg/8QqxCBR)
+## Compatibility & Requirements
 
-DOOM + DOOM II (KEX) plugin
----------------------------
+To use this plugin, you need an existing installation of **Doomseeker 1.5.3**. Download the plugin binary that matches your operating system and the Qt version your Doomseeker build uses:
 
-This repository also contains the DOOM + DOOM II (KEX) plugin for Doomseeker.
-See [src/plugins/kex/README.md](src/plugins/kex/README.md) for installation,
-configuration, requirements, compatibility, and usage instructions.
+* **Windows (x64):** Qt6 plugin build for current 64-bit Doomseeker 1.5.3
+* **Windows (x86):** Qt 5.7.1 plugin build for legacy 32-bit Doomseeker 1.5.3
+* **Linux (x64):** Qt5 or Qt6 plugin build (choose the one matching your Doomseeker installation)
+* **macOS (x64):** Qt5 plugin build for Intel Macs or Apple Silicon via Rosetta (minimum macOS 10.13)
 
-Compiling
----------
+## Installation
 
-Doomseeker uses Qt 5 as its sole dependency.  Projects for all platforms should
-be generated through CMake.  Please see COMPILE.txt and COMPILE.Windows.txt for
-more detailed information.
+1. Ensure you have **Doomseeker 1.5.3** installed on your system.
+2. Download the matching KEX plugin archive for your OS and Qt version from the [Releases page](https://github.com/damo2kdoom/Doomseeker/releases).
+3. Follow [src/plugins/kex/README.md](src/plugins/kex/README.md) for detailed configuration and usage instructions.
 
-Contact
--------
+## Building the Plugin from Source
 
-Doomseeker's maintainers may be contacted personally via email:
+Doomseeker and its plugins use CMake and Qt (Qt5 or Qt6). Build files for all platforms can be generated via CMake—refer to `COMPILE.txt` and `COMPILE.Windows.txt` for full build instructions.
 
-* [Blzut3](mailto:admin@maniacsvault.net)
-* [Zalewa](mailto:zalewapl@gmail.com)
+---
 
-Copyright
----------
+## About Upstream Doomseeker
 
-Doomseeker, Wadseeker - Copyright (C) 2009 - 2026 The Doomseeker Team
+Doomseeker is a cross-platform server browser for Doom supporting Chocolate Doom, Odamex, Q-Zandronum, and Zandronum via a modular plugin architecture. It also includes **Wadseeker**, a library for automatically fetching missing WADs and mods.
 
-This file: Copyright (C) 2012 The Doomseeker Team
-
-Copying and distribution of this file, with or without modification,
-are permitted in any medium without royalty provided the copyright
-notice and this notice are preserved.  This file is offered as-is,
-without any warranty.
+* **Official Website & Doomseeker Downloads:** [doomseeker.drdteam.org](https://drdteam.org)
+* **Upstream Repository:** [DoomseekerTeam/Doomseeker](https://github.com/DoomseekerTeam/Doomseeker/)
+* **License:** GNU LGPL v2.1 or later (Copyright © 2009–2026 The Doomseeker Team)
